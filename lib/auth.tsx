@@ -13,6 +13,8 @@ import { useApp } from './store';
 import {
   createUserWithEmailAndPassword,
   signInWithEmailAndPassword,
+  GoogleAuthProvider,
+  signInWithPopup,
   signOut,
   onAuthStateChanged,
 } from '@firebase/auth';
@@ -34,6 +36,7 @@ interface AuthContextType {
     password: string,
     selectedRole: UserRole
   ) => Promise<UserProfile>;
+  loginWithGoogle: (selectedRole: UserRole) => Promise<UserProfile>;
   register: (
     email: string,
     password: string,
@@ -193,6 +196,73 @@ export const AuthProvider: React.FC<{
   };
 
   /*
+   * GOOGLE SIGN-IN
+   */
+  const loginWithGoogle = async (
+    selectedRole: UserRole
+  ): Promise<UserProfile> => {
+    const provider = new GoogleAuthProvider();
+    provider.setCustomParameters({ prompt: 'select_account' });
+
+    const result = await signInWithPopup(auth, provider);
+    const uid = result.user.uid;
+
+    const userRef = doc(db, 'users', uid);
+    const userSnap = await getDoc(userRef);
+
+    if (userSnap.exists()) {
+      const profile = userSnap.data() as UserProfile;
+
+      if (profile.role !== selectedRole && profile.role !== 'admin') {
+        await signOut(auth);
+        throw new Error(
+          `This account is registered as ${profile.role}, not ${selectedRole}.`
+        );
+      }
+
+      setUser(profile);
+      setRole(profile.role);
+      return profile;
+    }
+
+    if (selectedRole === 'admin') {
+      await signOut(auth);
+      throw new Error('Admin accounts cannot be self-registered via Google Sign-In.');
+    }
+
+    const newProfile: UserProfile = {
+      id: uid,
+      name:
+        result.user.displayName ||
+        result.user.email?.split('@')[0] ||
+        'KethPiyasa User',
+      role: selectedRole,
+      nicOrBrn: 'PENDING-KYC',
+      phone: result.user.phoneNumber || '+94 77 000 0000',
+      district: 'Colombo',
+      bankAccount: {
+        bankName: 'Pending Setup',
+        accountNumber: '—',
+        branchName: '—',
+        verified: false,
+      },
+      nicVerified: false,
+      bankVerified: false,
+      verified: false,
+    };
+
+    await setDoc(userRef, {
+      ...newProfile,
+      email: result.user.email || '',
+      createdAt: serverTimestamp(),
+    });
+
+    setUser(newProfile);
+    setRole(newProfile.role);
+    return newProfile;
+  };
+
+  /*
    * REGISTER
    */
   const register = async (
@@ -252,6 +322,7 @@ export const AuthProvider: React.FC<{
         user,
         isAuthenticated: !!user,
         login,
+        loginWithGoogle,
         register,
         updateProfile,
         logout,
