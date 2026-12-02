@@ -1,6 +1,7 @@
 'use client';
 
-import React, { createContext, useContext, useState } from 'react';
+import React, { createContext, useContext, useState, useCallback } from 'react';
+import { ToastBanner, ToastItem } from '@/components/ToastBanner';
 import {
   UserRole,
   Language,
@@ -37,6 +38,7 @@ interface AppContextType {
   disputes: DisputeTicket[];
   raiseDispute: (contractId: string, reason: string, evidence: string) => void;
   resolveDispute: (disputeId: string, outcome: string, refundPct: number) => void;
+  showToast: (message: string, type?: ToastItem['type']) => void;
   currentUser: UserProfile;
 }
 
@@ -450,6 +452,19 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [marketPrices, setMarketPrices] = useState<MarketPriceIndicator[]>(initialMarketPrices);
   const [disputes, setDisputes] = useState<DisputeTicket[]>(initialDisputes);
   const [currentUser] = useState<UserProfile>(initialUser);
+  const [toasts, setToasts] = useState<ToastItem[]>([]);
+
+  const dismissToast = useCallback((id: string) => {
+    setToasts((prev) => prev.filter((t) => t.id !== id));
+  }, []);
+
+  const showToast = useCallback((message: string, type: ToastItem['type'] = 'success') => {
+    const id = `toast-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+    setToasts((prev) => [...prev.slice(-2), { id, message, type }]);
+    setTimeout(() => {
+      setToasts((prev) => prev.filter((t) => t.id !== id));
+    }, 3500);
+  }, []);
 
   // Cross-tab real-time sync for localStorage changes
   React.useEffect(() => {
@@ -822,10 +837,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         disputes,
         raiseDispute,
         resolveDispute,
+        showToast,
         currentUser,
       }}
     >
       {children}
+      <ToastBanner toasts={toasts} onDismiss={dismissToast} />
     </AppContext.Provider>
   );
 };

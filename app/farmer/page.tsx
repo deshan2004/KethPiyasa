@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useAuth } from '@/lib/auth';
 import { useApp } from '@/lib/store';
@@ -70,6 +70,7 @@ export default function FarmerPage() {
     marketPrices,
     disputes,
     raiseDispute,
+    showToast,
     lang
   } = useApp();
   const t = getTranslation(lang);
@@ -152,6 +153,21 @@ export default function FarmerPage() {
   const [photoUrl, setPhotoUrl] = useState<string>('/leeks.jpg');
   const [photoInputMode, setPhotoInputMode] = useState<'preset' | 'file' | 'url'>('preset');
 
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      setShowCreateModal(false);
+      setEditFormData(null);
+      setDeleteConfirmId(null);
+      setSelectedOfferForCounter(null);
+      setSelectedOfferForReject(null);
+      setSelectedPickupShipment(null);
+      setInvoiceModalContract(null);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
+
   if (!user) {
     return (
       <div className="max-w-xl mx-auto my-12 bg-white border border-slate-200 rounded-3xl p-8 sm:p-12 text-center space-y-6 shadow-sm">
@@ -231,6 +247,7 @@ export default function FarmerPage() {
     setTitle('');
     setDescription('');
     setActiveTab('listings');
+    showToast(`New listing "${finalCrop}" published to marketplace.`);
   };
 
   const handleOpenEdit = (item: ProduceListing) => {
@@ -275,11 +292,13 @@ export default function FarmerPage() {
       status: editFormData.quantityKg > 0 ? 'active' : 'sold',
     });
     setEditFormData(null);
+    showToast('Crop listing updated successfully.');
   };
 
   const handleDeleteListing = (id: string) => {
     deleteListing(id);
     setDeleteConfirmId(null);
+    showToast('Listing removed from marketplace.', 'info');
   };
 
   const handleOpenCounterModal = (offer: NegotiationOffer) => {

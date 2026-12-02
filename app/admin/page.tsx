@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useAuth } from '@/lib/auth';
 import { useApp } from '@/lib/store';
@@ -36,6 +36,7 @@ export default function AdminPage() {
     refundEscrow,
     disputes,
     resolveDispute,
+    showToast,
     lang
   } = useApp();
   const t = getTranslation(lang);
@@ -65,6 +66,16 @@ export default function AdminPage() {
     { id: 'v2', name: 'Kandy Highland Farmers Co-op', type: 'Farmer Producer', nicOrBrn: '740192837V', district: 'Kandy', status: 'pending' },
     { id: 'v3', name: 'Lanka Freight Express', type: 'Logistics Hauler', nicOrBrn: 'BRN-2022-44120', district: 'Colombo', status: 'pending' },
   ]);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setPreviewDoc(null);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
 
   if (!user || user.role !== 'admin') {
     return (
@@ -98,10 +109,12 @@ export default function AdminPage() {
 
   const handleApproveVerification = (id: string) => {
     setPendingVerifications((prev) => prev.map((v) => (v.id === id ? { ...v, status: 'approved' } : v)));
+    showToast('Stakeholder verification approved.');
   };
 
   const handleRejectVerification = (id: string) => {
     setPendingVerifications((prev) => prev.map((v) => (v.id === id ? { ...v, status: 'rejected' } : v)));
+    showToast('Stakeholder registration rejected.', 'info');
   };
 
   const handleResolveDispute = (disputeId: string) => {
@@ -109,11 +122,13 @@ export default function AdminPage() {
     resolveDispute(disputeId, outcome, refundPercentage);
     setSelectedDisputeId(null);
     setResolutionNote('');
+    showToast('Dispute resolution decision recorded.');
   };
 
   const handleSavePrice = (id: string) => {
     updateMarketPrice(id, editPriceVal);
     setEditingPriceId(null);
+    showToast('Market baseline price updated.');
   };
 
   // Live KPI Calculations
@@ -365,13 +380,19 @@ export default function AdminPage() {
                       {c.status === 'holding' ? (
                         <div className="flex items-center justify-end gap-1.5">
                           <button
-                            onClick={() => releaseEscrow(c.id)}
+                            onClick={() => {
+                              releaseEscrow(c.id);
+                              showToast(`Escrow funds released for ${c.invoiceNumber}.`);
+                            }}
                             className="bg-[#064e3b] hover:bg-[#043e2f] text-white font-bold px-2.5 py-1.5 rounded-lg text-[11px] transition-all cursor-pointer"
                           >
                             Release Funds
                           </button>
                           <button
-                            onClick={() => refundEscrow(c.id)}
+                            onClick={() => {
+                              refundEscrow(c.id);
+                              showToast(`Buyer refund initiated for ${c.invoiceNumber}.`, 'info');
+                            }}
                             className="bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-bold px-2.5 py-1.5 rounded-lg text-[11px] transition-all cursor-pointer"
                           >
                             Refund Buyer
